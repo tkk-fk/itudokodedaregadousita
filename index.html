@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>いつ・どこで・だれが・どうした｜</title>
+  <style>
+    :root{
+      --bg:#fff; --fg:#111; --muted:#f0f2f5; --acc:#0ea5e9; --radius:20px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:var(--bg); color:var(--fg);
+      font-family: system-ui, -apple-system, "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+      line-height:1.6;
+    }
+    .wrap{max-width:920px; margin:0 auto; padding:16px 16px 28px}
+    h1{font-size:clamp(20px,4vw,28px); margin:8px 0 12px}
+    .sub{color:#555; font-size:14px; margin-bottom:12px}
+    .board{ display:grid; gap:12px; grid-template-columns: repeat(4,1fr); }
+    @media (max-width:900px){ .board{ grid-template-columns: repeat(2,1fr); } }
+    @media (max-width:520px){ .board{ grid-template-columns: 1fr; } }
+    .card{
+      background:var(--muted); border-radius:var(--radius); padding:12px; position:relative; min-height:110px;
+      display:flex; flex-direction:column; justify-content:space-between; cursor:pointer;
+    }
+    .label{font-weight:700; opacity:.8; font-size:14px}
+    .value{
+      font-size:clamp(18px,3.8vw,28px);
+      font-weight:700; padding:6px 8px; background:#fff; border-radius:14px; min-height:48px;
+      display:flex; align-items:center; justify-content:center; text-align:center; user-select:none;
+    }
+    .value[data-hidden="true"]{ color:#888 }
+    .lock{
+      position:absolute; top:10px; right:10px; border:none; border-radius:999px; padding:8px 10px;
+      background:#fff; cursor:pointer; font-size:16px; box-shadow: 0 1px 0 rgba(0,0,0,.06)
+    }
+    .lock[data-locked="true"]{ background:#ffe8e8 }
+    .controls{ display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 8px }
+    .btn{ appearance:none; border:none; border-radius:16px; padding:12px 16px; font-size:16px; font-weight:700; cursor:pointer; background:#fff; box-shadow:0 1px 0 rgba(0,0,0,.06); }
+    .btn.acc{ background:var(--acc); color:#fff }
+    details{ margin-top:14px; background:#fafafa; border:1px solid #eaeaea; border-radius:16px; padding:8px 10px }
+    summary{ cursor:pointer; font-weight:700 }
+    .lists{ display:grid; gap:12px; grid-template-columns:repeat(2,1fr) }
+    @media (max-width:700px){ .lists{ grid-template-columns:1fr } }
+    textarea{ width:100%; min-height:120px; resize:vertical; border-radius:12px; border:1px solid #ddd; padding:10px; font-size:15px; background:#fff }
+    .small{ font-size:12px; color:#666; margin-top:4px }
+    .hist{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+    .chip{ background:#fff; border:1px solid #e6e6e6; border-radius:999px; padding:8px 12px; font-size:14px }
+    footer{margin-top:18px; font-size:12px; color:#666}
+    .sr{position:absolute; left:-9999px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>いつ・どこで・だれが・どうした</h1>
+    <p class="sub">①ことばを入れる。②「🎲 まぜる」③タップしてぶんしょうをつくる。④わらう</p>
+
+    <div class="board" id="board" aria-describedby="live">
+      <div class="card" data-key="itsu">
+        <div class="label">いつ</div>
+        <div class="value" id="v-itsu" data-hidden="true">タップ</div>
+        <button class="lock" data-key="itsu" aria-pressed="false" title="固定"><span>🔓</span></button>
+      </div>
+      <div class="card" data-key="dokode">
+        <div class="label">どこで</div>
+        <div class="value" id="v-dokode" data-hidden="true">タップ</div>
+        <button class="lock" data-key="dokode" aria-pressed="false" title="固定"><span>🔓</span></button>
+      </div>
+      <div class="card" data-key="darega">
+        <div class="label">だれが</div>
+        <div class="value" id="v-darega" data-hidden="true">タップ</div>
+        <button class="lock" data-key="darega" aria-pressed="false" title="固定"><span>🔓</span></button>
+      </div>
+      <div class="card" data-key="doushita">
+        <div class="label">どうした</div>
+        <div class="value" id="v-doushita" data-hidden="true">タップ</div>
+        <button class="lock" data-key="doushita" aria-pressed="false" title="固定"><span>🔓</span></button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="shuffle" class="btn acc" title="まぜる">🎲 まぜる</button>
+      <button id="hide" class="btn" title="伏せる">🙈 伏せる</button>
+    </div>
+
+    <details>
+      <summary>ことばを いれる（1行に1つ・自動保存）</summary>
+      <div class="lists">
+        <div>
+          <strong>いつ</strong>
+          <textarea id="list-itsu"></textarea>
+          <div class="small">例：きのう／きょう／あした／あさ／よる…</div>
+        </div>
+        <div>
+          <strong>どこで</strong>
+          <textarea id="list-dokode"></textarea>
+          <div class="small">例：がっこうで／こうえんで／うちで／すいぞくかんで…</div>
+        </div>
+        <div>
+          <strong>だれが</strong>
+          <textarea id="list-darega"></textarea>
+          <div class="small">例：わたしが／おとうさんが／せんせいが／ねこが…</div>
+        </div>
+        <div>
+          <strong>どうした</strong>
+          <textarea id="list-doushita"></textarea>
+          <div class="small">例：おどった／べんきょうした／カレーをたべた／わらった…</div>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>れきし</summary>
+      <div id="history" class="hist"></div>
+    </details>
+
+    <footer>©︎特別支援教材開発研究所</footer>
+  </div>
+
+  <div id="live" class="sr" aria-live="polite"></div>
+
+  <script>
+    // --- デフォルト語彙 ---
+    const defaults = {
+      itsu: ["きのう","きょう","あした","あさ","よる","どようび","さんがつじゅうよっかに","しゅくだいのあとに"],
+      dokode: ["がっこうで","こうえんで","うちで","すいぞくかんで","やまのうえで","うみで","でんしゃのなかで"],
+      darega: ["わたしが","おとうさんが","おかあさんが","せんせいが","ねこが","ゴリラが","ヒーローが","ともだちが"],
+      doushita: ["おどった","ねた","べんきょうした","カレーをたべた","ころんだ","わらった","まちがえた","なきだした","ダンスした"]
+    };
+
+    // --- 状態 ---
+    const state = {
+      lists: JSON.parse(localStorage.getItem("ichidoko_lists")||"null") || structuredClone(defaults),
+      locks: { itsu:false, dokode:false, darega:false, doushita:false },
+      current: { itsu:"", dokode:"", darega:"", doushita:"" }, // 伏せた中身
+      revealed: { itsu:false, dokode:false, darega:false, doushita:false },
+      history: JSON.parse(localStorage.getItem("ichidoko_hist")||"null") || []
+    };
+
+    // --- 要素参照 ---
+    const $ = s => document.querySelector(s);
+    const vEls = { itsu: $("#v-itsu"), dokode: $("#v-dokode"), darega: $("#v-darega"), doushita: $("#v-doushita") };
+    const tEls = { itsu: $("#list-itsu"), dokode: $("#list-dokode"), darega: $("#list-darega"), doushita: $("#list-doushita") };
+    const histEl = $("#history");
+
+    const save = () => {
+      localStorage.setItem("ichidoko_lists", JSON.stringify(state.lists));
+      localStorage.setItem("ichidoko_hist", JSON.stringify(state.history));
+    };
+    const linesToList = (txt) => txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const listToLines = (arr) => arr.join("\n");
+    const choice = (arr) => arr[Math.floor(Math.random()*arr.length)];
+
+    // --- 初期テキストエリア ---
+    for(const k of ["itsu","dokode","darega","doushita"]) tEls[k].value = listToLines(state.lists[k]);
+    // テキストエリア変更 → 保存
+    for(const k of ["itsu","dokode","darega","doushita"]) tEls[k].addEventListener("input", ()=>{ state.lists[k] = linesToList(tEls[k].value); save(); });
+
+    // --- 伏せ/公開表示 ---
+    function setHidden(k, hidden=true){ vEls[k].dataset.hidden = hidden ? "true":"false"; vEls[k].textContent = hidden ? "タップ" : (state.current[k] || "—"); }
+    function allRevealed(){ return ["itsu","dokode","darega","doushita"].every(k=>state.revealed[k]); }
+    function currentSentence(){ return `${state.current.itsu}${state.current.dokode}${state.current.darega}${state.current.doushita}。`; }
+    function addHistoryIfComplete(){ if(allRevealed()){ const s=currentSentence(); state.history=[s,...state.history.filter(x=>x!==s)].slice(0,20); save(); renderHistory(); $("#live").textContent=s; } }
+
+    function renderHistory(){
+      histEl.innerHTML = "";
+      state.history.forEach(s=>{
+        const span = document.createElement("span");
+        span.className = "chip"; span.textContent = s; // 表示のみ（コピー機能なし）
+        histEl.appendChild(span);
+      });
+    }
+    renderHistory();
+
+    // --- ラウンド準備（中身更新→すべて伏せる） ---
+    function prepareRound(shuffle=true){
+      for(const k of ["itsu","dokode","darega","doushita"]) {
+        if(shuffle && !state.locks[k]){
+          const list = state.lists[k];
+          if(Array.isArray(list) && list.length>0) state.current[k] = choice(list);
+        }
+        state.revealed[k] = false; setHidden(k,true);
+      }
+    }
+
+    // 初期ラウンド
+    prepareRound(true);
+
+    // --- カードタップ：その欄だけ公開 ---
+    [...document.querySelectorAll(".card")].forEach(card=>{
+      const key = card.dataset.key;
+      card.addEventListener("click", (e)=>{
+        if(e.target.closest(".lock")) return; // ロックボタンは除外
+        if(!state.revealed[key]){ state.revealed[key]=true; setHidden(key,false); addHistoryIfComplete(); }
+      });
+    });
+
+    // --- ロック操作 ---
+    [...document.querySelectorAll(".lock")].forEach(btn=>{
+      const key = btn.dataset.key;
+      btn.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        state.locks[key] = !state.locks[key];
+        btn.dataset.locked = String(state.locks[key]);
+        btn.setAttribute("aria-pressed", String(state.locks[key]));
+        btn.firstElementChild.textContent = state.locks[key] ? "🔒" : "🔓";
+      });
+    });
+
+    // --- コントロール ---
+    document.getElementById("shuffle").addEventListener("click", ()=>{ prepareRound(true); });
+    document.getElementById("hide").addEventListener("click", ()=>{
+      for(const k of ["itsu","dokode","darega","doushita"]) { state.revealed[k]=false; setHidden(k,true); }
+    });
+  </script>
+</body>
+</html>
